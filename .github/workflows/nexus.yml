@@ -43,8 +43,8 @@ jobs:
           $h = (Get-FileHash build\dinput8.dll -Algorithm SHA256).Hash.ToLower()
           $want = (Get-Content dinput8.dll.sha256 -Raw).Trim().Split()[0].ToLower()
           if ($h -ne $want) { throw "the build ($h) does not reproduce the released DLL ($want)" }
-          $ver = [regex]::Match((Get-Content version.h -Raw), 'MOD_VERSION_STR "([^"]+)"').Groups[1].Value
-          if (-not $ver) { throw "no version in version.h" }
+          $ver = [regex]::Match((Get-Content src\version.h -Raw), 'MOD_VERSION_STR "([^"]+)"').Groups[1].Value
+          if (-not $ver) { throw "no version in src\version.h" }
           New-Item -ItemType Directory pkg\Rome2CPUPerfFix | Out-Null
           Copy-Item build\dinput8.dll, Rome2CPUPerfFix_README.txt pkg\Rome2CPUPerfFix\
           Compress-Archive pkg\Rome2CPUPerfFix Rome2CPUPerfFix.zip
