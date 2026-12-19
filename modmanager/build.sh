@@ -1,19 +1,17 @@
 #!/bin/sh
-# Total War Mod Manager for Rome 2: a 32-bit exe (it uses the game's own steam_api.dll), built with llvm-mingw.
-#   ./build.sh  ->  build/TotalWarModManager.exe
-# It includes the engine fix's ../update.c (Workshop updates), which reads ../version.h.
-# VERSION_DIR=<folder with a version.h> builds against another version.h (see README.md).
+# Total War Mod Manager for ROME II, built with llvm-mingw 20261006 (its bin folder on PATH, or T=<that folder>).
+# The same commands as the Mod Manager's own build: the same source gives the same exe, byte for byte.
+#   sh build.sh  ->  build/TotalWarModManager.exe (shipped) and build/TotalWarModManager_syms.exe (the same with debug info)
+# update.c and version.h beside this script: the engine fix's Workshop self-update, which the Mod Manager runs on Play.
 set -e
 cd "$(dirname "$0")"
-CC=${CC:-i686-w64-mingw32-clang}
-WINDRES=${WINDRES:-i686-w64-mingw32-windres}
-VERSION_DIR=${VERSION_DIR:-..}
+T=${T:-$(dirname "$(command -v i686-w64-mingw32-clang)")}
 mkdir -p build
-$WINDRES launcher.rc -O coff -o build/launcher_res.o
-# a fixed link timestamp keeps the build reproducible. Built with debug info as build/TotalWarModManager_syms.exe (it
-# turns the offsets in a CRASH line of launcher.log into functions and lines); the exe is that file without the debug info
-$CC -O2 -g -Wall -Wno-unused-parameter -Wno-unused-function -Wno-sign-compare -Wno-missing-field-initializers \
-    -I. -I"$VERSION_DIR" -I.. launcher.c build/launcher_res.o -o build/TotalWarModManager_syms.exe \
-    -mwindows -luser32 -lgdi32 -lcomctl32 -Wl,-Xlink=-timestamp:1795672727
-${STRIP:-llvm-strip} --strip-debug -o build/TotalWarModManager.exe build/TotalWarModManager_syms.exe
-ls -la build/TotalWarModManager.exe
+"$T/i686-w64-mingw32-windres" -Ires "-DGAME_DESCRIPTION=\\\"Total War Mod Manager: mods, presets and Play for Total War: ROME II\\\"" res/launcher.rc -O coff -o build/res.o
+# a fixed link time keeps the build the same byte for byte
+"$T/i686-w64-mingw32-clang" -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-sign-compare \
+    -ffunction-sections -fdata-sections -DROME2 -Isrc -I. src/twmm.c build/res.o -o build/TotalWarModManager_syms.exe \
+    -mwindows -lgdiplus -ldwmapi -lshcore -lversion -Wl,--gc-sections -Wl,-Xlink=-timestamp:1795824000
+"$T/llvm-strip" --strip-all -o build/TotalWarModManager.exe build/TotalWarModManager_syms.exe
+python pe_checksum.py build/TotalWarModManager.exe
+ls -l build/TotalWarModManager.exe

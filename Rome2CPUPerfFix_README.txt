@@ -137,6 +137,23 @@ themselves on the next game start. Run uninstall.bat before unsubscribing.
 Remember: the mod won't appear in CA's mod list. That's normal.
 
 
+64-bit Rome 2 (Sol Invictus, new in 2.5)
+----------------------------------------
+The mod runs in Sol Invictus's 64-bit Rome 2 (1.0.9.2) too. On Steam,
+install.bat finds 64-bit Rome 2 (its uninstall entry, else C:\Games\64-bit
+Rome 2) and copies two files into its folder: 64bit\rome2fix64.dll into
+plugins\ and 64bit\version.dll (the loader that starts the plugin) into
+tools\bin\. Already subscribed? Run install.bat once more; after that both
+files update themselves from the Workshop. uninstall.bat removes them.
+- The same fixes as on 32-bit Rome 2: tile streaming scan, x87 rounding,
+  render-list sorts, soldier draw lists on four threads, .pack and save
+  reading, loose-file checks, string comparisons, sound crash guard, culling,
+  unit cards, the F8 panel and the main menu label.
+- Not there yet: the DLSS / FSR add-on (next version) and the Lua scripts.
+- Its own rome2fix.ini and rome2fix64.log are in 64-bit Rome 2's folder;
+  plugin_loader.log there says whether the loader started the plugin.
+
+
 Total War Mod Manager (new in 2.4)
 ----------------------------------
 On Steam, install.bat sets it up, and players who already have this mod get
@@ -216,6 +233,8 @@ the game folder (the newest 3 are kept): please attach it to a crash report.
 The log only records; it never changes how the game handles a crash. It shows
 your Windows user name in folder paths, so blank that out before posting it
 publicly if you like.
+On 64-bit Rome 2, send rome2fix64.log, plugin_loader.log and the newest
+crash_*.dmp from 64-bit Rome 2's folder.
 If Total War Mod Manager closes by itself, please also send
 TotalWarModManager\launcher.log from the game folder: it notes where it
 crashed.
@@ -319,6 +338,26 @@ is published for review at github.com/JSa25/Rome2CPUPerfFix.
 
 Changelog
 ---------
+Version 2.5:
+           - new: 64-bit Rome 2 (Sol Invictus, 1.0.9.2). install.bat puts
+           the 64-bit version into its folder, with the same fixes as on
+           32-bit. The DLSS / FSR add-on on 64-bit comes in the next
+           version; the Lua scripts are 32-bit only for now.
+           - 32-bit Rome 2: rebuilt on the Attila fix's new design: every
+           fix checks the game's code before it changes anything.
+           - Culling: no more helmets and heads popping on some soldiers;
+           far-away soldiers stay light past 250 m.
+           - F8 panel: the Culling page's texts are no longer cut off, and
+           the panel uses no memory while closed.
+           - Lua scripts (lua_ext folder) now work on the beta and GOG
+           versions of the game too.
+           - Beta (pantheon) version: the battle UI cache stays off there
+           for now (its UI code is built differently).
+           - Total War Mod Manager: a 32-bit | 64-bit switch picks which
+           game Play starts; with 64-bit picked, a button opens 64-bit
+           Rome 2's own window.
+           - Beta (pantheon) version: the battle UI cache stays off there
+           for now (its UI code is built differently).
 Version 2.4.1:
            - Total War Mod Manager: if it closes by itself twice in a
            row, the next start asks whether to go back to CA's launcher.

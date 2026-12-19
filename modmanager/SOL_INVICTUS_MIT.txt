@@ -1,9 +1,11 @@
-Portions of Total War Mod Manager come from Sol Invictus's 64-bit Attila
-(https://github.com/Sol-Invictus2/64-bit-Attila, attila64/loader/picker.c):
-- launcher.c: the name=value line reading
-- picker_gfx.inc: the GDI+ loading (gp, gdiplus_start)
-- picker_ui.inc: the mod-picture lookup (picture_path)
-- picker_input.inc: the start of the window procedure (picker_proc)
+Portions of Total War Mod Manager follow Sol Invictus's 64-bit Attila
+(https://github.com/Sol-Invictus2/64-bit-Attila, attila64/loader/picker.c), so that both write the same files:
+- src/host.inc: the tables of 64-bit Attila's settings (interface sizes, texture sharpness, shadow steps, graphics) and
+  their texts
+- src/base.inc: how a name=value settings file is read and written (ini_get, ini_put)
+- src/twmm.c: which packs in the data folder are mods (add_data_mods) and the layout of the list file (read_list,
+  write_list)
+- src/work.inc: the mod-picture lookup (picture_path)
 Those portions are under the MIT license below. Everything else in this folder is covered by the LICENSE file at
 the top of this repository.
 

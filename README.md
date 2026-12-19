@@ -32,47 +32,51 @@ against the sound engine's null-buffer crash in huge battles, the F8 panel witho
 game. Version 2.4 adds Total War Mod Manager (`modmanager/`, from the Attila fix's 7.6), which takes the place of CA's
 launcher so Steam's Play opens it, and the Attila fix's guard against a Present called again inside itself (a Steam
 overlay crash).
+Version 2.5 rebuilds the 32-bit `dinput8.dll` on the design of the Attila Engine Performance Fix 7.7: every game
+function a fix relies on is named in its source (`//@` lines), checked against all three game builds by
+`tools/sites.py`, and each fix has a test that runs it against the game's own code and copies of it with one line
+broken, which the test must catch. The DLL needs no C runtime. It also supports Sol Invictus's 64-bit Rome 2
+(1.0.9.2): the Workshop item's `64bit` folder holds `rome2fix64.dll` (the same fixes on the translated game, without
+the DLSS add-on and the Lua scripts for now) and `version.dll` (the loader that starts it), and `install.bat` copies
+them into 64-bit Rome 2's folder. Their source is not in this repository yet: it rests on how Sol Invictus's 64-bit
+Rome 2 works inside, and goes public once he agrees. Total War Mod Manager (`modmanager/`) is the rewritten one shared
+with the Attila fix, with a 32-bit | 64-bit switch and a button for 64-bit Rome 2's own window.
 
 ## What each file does
 
-| File | Fix |
+| File | What it does |
 |---|---|
-| `proxy.c` | Entry point (`DllMain`, or a DLL load notification when something loaded `dinput8.dll` before the game DLL), dinput8 forwarding, `rome2fix.log`, off switches |
-| `tilescan.c` | The campaign/battle tile-feedback scan: every frame the main thread counts a screen-sized GPU readback of texture-tile requests pixel by pixel. Runs of identical entries are now counted in one step, with the same counters and the same request list in the same order. Its entry hook is also the per-frame callback for the x87 safety check |
-| `x87fix.c` | About 1,200 x87 float-to-integer conversions that switch the FPU rounding mode (`fstcw`/`fldcw`/`fistp`) replaced by `fisttp` / SSE4.1 `roundss` (from the Attila mod, unchanged: it finds the blocks by pattern) |
-| `sortfix.c` | Two render-list sorts (by +0x6C/+0x68 and +0x44/+0x40): key extraction plus radix sort, same order as the game's sorts (from the Attila mod, with Rome 2's addresses and keys) |
-| `attrcache.c` | Loading: a cache of missing folders behind the game's `GetFileAttributesW` import. Before using a packed file the game checks every search root (Data, each Workshop mod, language folders) for a loose copy, millions of failed checks per load with big mod lists. A failed check records the first missing name below the deepest existing folder; later checks under it get Windows' own answer (`ERROR_FILE_NOT_FOUND` / `ERROR_PATH_NOT_FOUND`) without asking. That folder and every folder above it are watched for created/renamed/deleted names and polled on every call; any change clears the cache. Unusual path forms (`/`, `.`, `..`, device names, ...) go straight to Windows |
-| `fileio.c` | Loading: `.pack` files opened without `FILE_FLAG_NO_BUFFERING` (so Windows caches them), and small reads of read-only files in the game's user folder (the unpacked save) served from a 64 KB buffer with the exact file position kept; writes to the same file drop the buffer |
-| `strfix.c` | Loading: the game's string equality, compare and assign helpers and a pair-table search, rewritten with 16-byte compares and `memcpy` (same results, byte-for-byte checked sites) |
-| `diag.c` | Diagnostics in `rome2fix.log`: mod version, game build, system (GPU, driver, display, memory, disk), settings, mods on, other hook DLLs, and crash records (a vectored exception handler that only logs and never handles the exception), a minidump of the first one, and a freeze watchdog |
-| `memwatch.c` | Logs failed file maps / allocations of the game DLL with the address space left, and when the largest free block gets low |
-| `fpslog.c` | The frame counter for the crash records, and the frame-time log `fps_log.csv` while `fps_on.txt` is in the game folder |
-| `plugins.c` | Loads `<game>\plugins\*.dll` in name order after the fixes are installed (`plugins=0` in `rome2fix.ini` switches it off) |
-| `scriptext.c` | Lua script extender: `lua_ext\*.lua` run in each of the game's script environments, and a Lua console (Ctrl+\`), through the game's own Lua 5.1 (only with a `lua_ext` folder; byte-checked addresses, Steam build only) |
-| `update.c` | Self-update from the Steam Workshop copy (item 3826423359): a newer version there replaces the DLL in the game folder for the next start; never downgrades, no network. Also updates the DLSS add-on: from the one Workshop item its `install.bat` recorded (`FrameBridge\source.txt`), only when that item's `FrameBridge\version.txt` is higher; `settings.txt` and logs are kept |
-| `logtrim.c`, `logtrim.h` | Past 1 MB, `rome2fix.log` drops its oldest whole game sessions (about 256 KB stay), so players can still post it |
-| `soundguard.c` | The 5 calls of Wwise's gain-ramp mix go through a check that skips a mix whose source or destination is a null pointer (a full sound pool leaves one); the same function as Attila's, byte-checked per build |
-| `uicache.c` | Battle UI cache: the unit card panel (`cards_panel` under `battle_orders`) is drawn into two target-sized textures a few times a second and on input, and pasted over the box of the draw records it flushed (read at the batch flush) in between; hooks the UI component draw and the sprite batch's flush, and hot-patches six of d3d11's context functions (behind the add-on's hooks when it runs) |
-| `parsort.c` | The soldiers' per-pass draw lists of the first mesh node sorted on the main thread and up to 3 helper threads with `sortfix.c`'s radix sort (same order as one thread) |
-| `partcull.c` | Culling: in the scene node's `add_instance` part loops, a part of an animated model whose box is under 1 m and whose size on screen is under the threshold (4K pixels) is not turned into a draw item |
-| `overlay.c` | Without the DLSS add-on: the F8 panel and its cards on the game's own frames (the game's `GetProcAddress` -> `CreateDXGIFactory1` -> `CreateSwapChain` -> `Present`); a Present of the swapchain already being presented on that thread returns at once (an overlay calling it again inside itself ran the stack out) |
-| `launcher_hook.c` | At each start: if `launcher\launcher.exe` is still CA's launcher and the Workshop copy has `TotalWarModManager.exe`, that runs `--install` (CA's launcher kept as `launcher_ca.exe`); `launcher=2` in `rome2fix.ini` leaves CA's launcher alone |
-| `modmanager/` | Total War Mod Manager (`TotalWarModManager.exe`, built by its own `build.sh`): mod lists, presets, sharing, Play. See its README; parts come from Sol Invictus's 64-bit Attila (MIT, `modmanager/SOL_INVICTUS_MIT.txt`) |
-| `menuver.c` | The mod's version on the main menu: the front end's own pointer, read from the main menu's code |
-| `bridgeprobe.c` | DLSS add-on, game side (only with `<game>\FrameBridge\helper64.exe`): finds the frame without the HUD, the camera and the scene depth in the game's Direct3D 11 calls, moves the game's swapchain to a hidden window, jitters the viewport for DLSS, reads `FrameBridge\settings.txt` |
-| `fgbridge.c` | Hands each frame (picture, depth, camera motion) to the 64-bit helper through shared textures and fences, and paces the game to it; stops the helper and falls back to the game's own frames if it stops answering |
-| `fgb_proto.h` | The shared-memory layout and fences between `fgbridge.c` and the helper (the same file in the helper's repository) |
-| `fgpanel.c` | The settings panel (F8, `panel_key=` in `settings.txt`) drawn over the frame: the add-on's settings, Culling, What's new; cards for a newer version, What's new and when the add-on cannot start; the main menu label |
-| `r2motion.c`, `r2motionvs.h` | Per-object motion vectors for moving soldiers and horses: the animated models drawn again on the GPU with the game's own skinning, matched to the previous frame by position |
-| `rslink.cpp`, `reshade/` | The bridge's ReShade link (C++, no C++ runtime linked): the mod registers itself as a ReShade add-on and runs ReShade's effects at the HUD-less point with the scene depth; `reshade/` holds ReShade's add-on API headers (v6.8.0, unchanged) |
-| `builds.h` | The game builds the fixes know (normal Steam version 2026-09-17, "pantheon" beta 2026-10-01, GOG); each fix keeps its addresses and byte hashes per build |
-| `version.h` | Mod version |
-| `dinput8.def` | The exports a `dinput8.dll` must have |
-
-Every patch first compares the game's bytes at its address with what it expects (with relocated
-addresses taken into account), and skips itself (and says so in `rome2fix.log`) if they differ.
-So on a game version it doesn't know it does nothing. Each fix has a table of {address, hash} per known
-build (`builds.h`) and uses the entry whose bytes match.
+| `src/main.c` | Entry point: Windows loads this `dinput8.dll` with the game's DLL, before the game's own start-up code; the six dinput8 exports go on to Windows' own `dinput8.dll`; installs the fixes, `rome2fix.ini`, the STATUS lines in `rome2fix.log` |
+| `src/base.c`, `src/base.h` | What every fix uses: the game module, the log, and the one way game code is found (the `//@` sites, byte-checked) and changed. C library calls only from what `ntdll.dll` exports |
+| `src/*.sites.h` | Written by `tools/sites.py` from each fix's `//@` lines: the address and a byte hash of every game function the fix touches, per build (Steam 69CE2041, "pantheon" beta 6AB978BD, GOG 6A564E92). A fix whose bytes do not match skips itself and says so in `rome2fix.log` |
+| `src/frame.c` | One hook on the game's main loop: frame count, the end of a load, the fixes' once-a-frame checks; `fps_log.csv` while `fps_on.txt` is in the game folder |
+| `src/tilescan.c` | The tile feedback scan: runs of identical entries counted in one step, same counters and list order |
+| `src/round.c` | About 1,200 x87 float-to-integer conversions that switch the rounding mode, rewritten with `fisttp` / SSE4.1 `roundss` |
+| `src/sort.c` | Two render-list sorts as key extraction plus radix sort (same order), and the soldiers' draw lists sorted on up to 4 threads |
+| `src/fileio.c` | Loading: `.pack` files read through the Windows file cache; the unpacked save read through a 64 KB buffer |
+| `src/strfix.c` | Loading: four string helpers with 16-byte compares and `memcpy`, same results |
+| `src/attrcache.c` | Loading: missing loose-file folders remembered (cleared when a watched folder changes) |
+| `src/soundguard.c` | A sound without a buffer is left out of the mix for that moment instead of crashing the game |
+| `src/cull.c` | Culling: small parts of far-away soldiers not drawn (Light by default) |
+| `src/heap.c`, `src/heap.h` | The game's allocator with 8 pools (opt-in, off by default), on `third_party/dlmalloc` |
+| `src/uicache.c` | Battle UI cache: the unit cards (`cards_panel`) drawn from a cache about 15 times a second and on input |
+| `src/gfx.c`, `src/gfx.h` | The game's renderer as the Direct3D parts use it: device, swap chain and window read from the game's own renderer object; nothing of Windows' D3D11 / DXGI is hooked |
+| `src/panel.c`, `src/panel.h` | The F8 panel (Culling, What's new, the add-on's page), its pop-ups, the FPS counter and the main-menu label |
+| `src/menuver.c` | Tells the panel when the game's menus are up, for the "Engine Fix 2.5" label |
+| `src/addon.c`, `src/addon.h` | The DLSS / FSR add-on's game side (only with `<game>\FrameBridge\helper64.exe`): render size, sub-pixel jitter, the HUD-less point |
+| `src/helper.c`, `src/fgb_proto.h` | The add-on's helper side: starts `helper64.exe` and hands it every frame through shared textures and fences |
+| `src/motion.c`, `src/fgb_motion_api.h` | Motion vectors of moving models (soldiers, horses, campaign models, plants) for the add-on |
+| `src/reshade.cpp` | ReShade's effects at the add-on's HUD-less point, with the scene depth |
+| `src/script.c` | For modders: loose Lua scripts (`lua_ext` folder) and a Lua console inside the game's own Lua |
+| `src/plugins.c` | Loads `<game>\plugins\*.dll` in name order once all fixes are in |
+| `src/diag.c`, `src/memwatch.c` | `rome2fix.log` (kept under 1 MB), system lines, crash records and a minidump, the address-space watch |
+| `src/update.c` | New versions from the Steam Workshop copy, and Steam's Play opening Total War Mod Manager (files only, no network) |
+| `src/*.bc.h` | Compiled shaders, written by `tools/*_gen.c` from the HLSL there, so the game needs no shader compiler |
+| `src/version.h`, `src/dinput8.def`, `src/dinput8.rc`, `src/ntdll_crt.def` | Version, the exports, the version resource, the C functions taken from `ntdll.dll` |
+| `tests/` | One test per fix (see Tests) |
+| `tools/` | `sites.py` (the address tables), `asm.py`, `xref.py`, `gamefile.py` (reading the game's code), `contract.py` (the new DLL against the old one), the shader generators |
+| `third_party/` | dlmalloc 2.8.6 (public domain) and ReShade's add-on API headers (v6.8.0, unchanged) |
+| `modmanager/` | Total War Mod Manager: its own `build.sh` and README; parts come from Sol Invictus's 64-bit Attila (MIT, `modmanager/SOL_INVICTUS_MIT.txt`) |
 
 The developer build adds measuring tools (timing probes, A/B switches); they are not part of this
 source or of the released DLL.
@@ -87,8 +91,8 @@ build.bat
 ```
 
 The DLL lands in `build\dinput8.dll`. The build is reproducible: with the same llvm-mingw version
-you should get exactly the same file as the released one. Compare the SHA-256
-(`certutil -hashfile build\dinput8.dll SHA256`) with the one given for each release. Always build it
+you get exactly the same file as the released one. Compare the SHA-256
+(`certutil -hashfile build\dinput8.dll SHA256`) with [dinput8.dll.sha256](dinput8.dll.sha256). Always build it
 under the name `dinput8.dll`: the name is stored inside the file.
 
 ### Automated builds
@@ -107,27 +111,12 @@ it builds the DLL the same way, stops unless the hash matches the released one, 
 
 ## Tests
 
-The tests run the game's own code next to the replacements and check the results are identical:
-the tile scan on 3,000 random buffers (11.6 million entries), every x87 block on 2,740 edge-case and
-random inputs (3.3 million runs), both sorts on 110 lists of up to 30,000 items, the string helpers on 400,000
-random cases. `fileio_test` compares 300,000 random reads and seeks with plain Windows calls, and `attrcache_test`
-compares 450,000 random file checks with plain Windows (attributes and error codes) while files and folders are
-created, renamed and deleted between checks; with the folder watches switched off the same test finds thousands
-of differences, so it would catch a stale cache. `diag_test` checks
-the crash records on deliberate faults, `selfupd_test` the update rules (the DLL and the DLSS add-on) on throwaway
-files, `bridgelive_test` the DLSS add-on's game side against a stand-in game on your graphics card (`addon`: its
-settings), `r2motion_test` the per-object motion vectors against values worked out on the CPU, and
-`soundguard_test`, `partcull_test`, `uicache_test`, `parsort_test` and `menuver_test` run on the game's DLL (the
-mix byte-identical to the game's, the culling stubs on a stack frame shaped like the game's, the cache against a
-stand-in UI on your graphics card, the threaded sort against the one-thread order), `fgpanel_test`, `fgfill_test` and
-`overlay_test` the panel and the add-on's per-frame work on a software device, `dupload_test` two copies in one
-process, and `lateload_test` loads the built DLL before the game DLL (as an overlay can) and checks every fix
-still installs from Windows' load notification. They read your copy of the game's
-`empire.retail.dll` (it is not included here):
-
-```
-build.bat test "C:\...\steamapps\common\Total War Rome II\empire.retail.dll"
-```
+`sh build.sh` (Git Bash, with llvm-mingw at the path set in it) checks every address table against the three game
+builds, runs each fix's test in `tests/` on all three game files, then builds copies of each fix with one line
+broken and checks that its test fails on each, and finally builds the DLL and loads it as the game would (the game
+DLL mapped, and the Steam game DLL started from a private copy). The tests run the game's own code next to the
+replacements and compare the results. They need your copies of the game's `empire.retail.dll` (not included here;
+`GAME=`, `BETA=`, `GOG=` give their paths).
 
 ## License
 
@@ -135,7 +124,7 @@ See [LICENSE](LICENSE).
 
 ## Third-party notices
 
-The DLSS sharpening pass in `fgbridge.c` follows AMD FidelityFX Robust Contrast Adaptive Sharpening (RCAS), used under
+The DLSS sharpening pass in `tools/helper_gen.c` (compiled into `src/helper.bc.h`) follows AMD FidelityFX Robust Contrast Adaptive Sharpening (RCAS), used under
 the MIT licence:
 
 ```
@@ -155,6 +144,8 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER I
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-The headers in `reshade/` are ReShade's add-on API (https://github.com/crosire/reshade, v6.8.0), copyright (C) 2021
+The headers in `third_party/reshade/` are ReShade's add-on API (https://github.com/crosire/reshade, v6.8.0), copyright (C) 2021
 Patrick Mours, used unchanged under their licence (SPDX-License-Identifier: BSD-3-Clause OR MIT; the notice is in
 each file).
+
+`third_party/dlmalloc/malloc-2.8.6.c` is Doug Lea's malloc, released to the public domain (CC0).
