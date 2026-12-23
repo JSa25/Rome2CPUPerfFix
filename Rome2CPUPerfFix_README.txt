@@ -338,6 +338,15 @@ is published for review at github.com/JSa25/Rome2CPUPerfFix.
 
 Changelog
 ---------
+Version 2.5.1:
+           - Total War Mod Manager: Play 64-bit now puts the mods you
+           ticked into 64-bit Rome 2's own mod list. Before, 64-bit Rome 2
+           started without them.
+           - the mod list 64-bit Rome 2 had before is kept once, as
+           mod_list_before_mod_manager.txt in its folder.
+           - dinput8.dll and the 64-bit version are the same as in 2.5.
+           SHA-256 of TotalWarModManager.exe:
+           111e8c98d2200a7a6810fd16e4b9167e618fc9573cd5ec5d73e540d541ced546
 Version 2.5:
            - new: 64-bit Rome 2 (Sol Invictus, 1.0.9.2). install.bat puts
            the 64-bit version into its folder, with the same fixes as on

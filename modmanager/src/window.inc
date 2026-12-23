@@ -318,12 +318,12 @@ static void draw_top(void) {
         x += 2 * S(76) + S(16);
     }
 #ifdef ROME2
-    {   // the same 32-bit / 64-bit switch: which game Play starts (one mod list: 64-bit Rome 2's window takes used_mods.txt over)
+    {   // the same 32-bit / 64-bit switch: which game Play starts (one mod list: Play writes it into 64-bit Rome 2's own too)
         static const char *const lab[2] = {"32-bit", "64-bit"};
         const int widths[2] = {S(76), S(76)}, off[2] = {0, !g_r64};
         const char *tips[2] = {GAME_LONG " as it is",
                                !g_r64 ? "64-bit Rome 2 (Sol Invictus) is not installed on this PC" :
-                               "64-bit Rome 2 (Sol Invictus), with the same mod list: its window opens, press its Play 64-bit there"};
+                               "64-bit Rome 2 (Sol Invictus), with the mods ticked here"};
         segments(x, y, h, 2, lab, widths, g_play64, PAL->accent, PAL->dark ? 0x1B1407 : 0xFFFFFF, F_BOLD, W_MODE, tips, off, 0);
         x += 2 * S(76) + S(16);
     }

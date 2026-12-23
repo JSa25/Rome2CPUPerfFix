@@ -24,7 +24,7 @@
 #include "game.h"
 
 #ifndef LAUNCHER_VERSION
-#define LAUNCHER_VERSION 103   // shipped: 100 (engine fix 7.6), 101 (7.6.1); 102 was built and never shipped. It only grows
+#define LAUNCHER_VERSION 104   // shipped: 100 (engine fix 7.6), 101 (7.6.1), 103 (ROME II 2.5); 102 never shipped. It only grows
 #endif
 #define STR_(x) #x
 #define STR(x) STR_(x)
@@ -45,8 +45,8 @@ enum { g_mode = 0, g_have64 = 0 };   // ROME II has one version: every 64-bit br
 #ifdef ROME2
 #define TWO_VERSIONS 1   // the 32-bit / 64-bit switch at the top, as in Attila
 // Sol Invictus's 64-bit Rome 2, installed by its own setup: the switch on 64-bit makes Play start its starter
-// ("<install>\64-bit Rome 2.exe") after used_mods.txt is written. Its window takes that list over and is told to press its
-// Play 64-bit itself (R2_PICKER_PLAY, host.inc).
+// ("<install>\64-bit Rome 2.exe") after used_mods.txt is written. Its window never reads that file, it keeps a list of its
+// own (write_list_r64), and is told to press its Play 64-bit itself (R2_PICKER_PLAY, host.inc).
 static int g_r64, g_play64;   // installed / the switch (launcher.ini play64=1)
 static char g_r64dir[PATHN];
 #else
@@ -232,7 +232,7 @@ static void read_list(int mode, List *out) {
     g_other[mode] = other.p;
     free(t);
 }
-static int write_list(int mode) {   // the ticked mods that are on this PC; 1 = written
+static Buf list_text(void) {   // the ticked mods that are on this PC
     Buf b = {0};
     for (int i = 0; i < g_nmods && g_mods[i].on; i++) {
         int seen = g_mods[i].missing || !g_mods[i].dir[0];
@@ -240,11 +240,33 @@ static int write_list(int mode) {   // the ticked mods that are on this PC; 1 = 
         if (!seen) put(&b, "add_working_directory \"%s\";\r\n", g_mods[i].dir);
     }
     for (int i = always_count(); i < g_nmods && g_mods[i].on; i++) if (!g_mods[i].missing) put(&b, "mod \"%s\";\r\n", g_mods[i].name);
+    return b;
+}
+static int write_list(int mode) {   // 1 = written
+    Buf b = list_text();
     if (g_other[mode]) put(&b, "%s", g_other[mode]);
     int ok = file_write(list_file(mode), b.p ? b.p : "", b.n);
     free(b.p);
     return ok;
 }
+#ifdef ROME2
+// 64-bit Rome 2's own list, <install>\mod_list.txt: UTF-8 with a byte order mark (seen in a file it wrote), the lines as in
+// 64-bit Attila's mod_list.txt, which is by the same author. The player's list from before is kept once beside it.
+static int write_list_r64(void) {
+    char path[PATHN];
+    snprintf(path, sizeof path, "%s\\mod_list.txt", g_r64dir);
+    wchar_t *from = _wcsdup(W(path)), *to = _wcsdup(W(P("%s\\mod_list_before_mod_manager.txt", g_r64dir)));
+    if (from && to) CopyFileW(from, to, TRUE);
+    free(from);
+    free(to);
+    Buf b = {0}, l = list_text();
+    put(&b, "\xEF\xBB\xBF%s", l.p ? l.p : "");
+    int ok = file_write(path, b.p, b.n);
+    free(l.p);
+    free(b.p);
+    return ok;
+}
+#endif
 static void save_list(void) {
     if (!write_list(g_mode) || (g_same_list && g_have64 && !write_list(!g_mode)))
         MessageBoxW(NULL, L"Could not save the mod list. The game starts with the previous list.", L"" TITLE, MB_ICONWARNING);

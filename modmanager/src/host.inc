@@ -319,9 +319,14 @@ static int start_after_window(void) {
     clean_exit_marker();
     if (g_play64 && g_r64) {
         snprintf(exe, sizeof exe, "%s\\64-bit Rome 2.exe", g_r64dir);
-        // shortcut: R2_PICKER_PLAY is its own switch for pressing Play in its window (undocumented, from its exe's
-        // strings; not yet seen working): with it the game starts at once, without it its window shows as before
-        if (g_go == GO_GAME) SetEnvironmentVariableW(L"R2_PICKER_PLAY", L"1");   // its own window (GO_OWN_WINDOW): without it
+        // shortcut: R2_PICKER_PLAY is its own switch for pressing Play in its window (undocumented): with it the game starts
+        // at once with the mods ticked here; its own window (GO_OWN_WINDOW) shows as before, with the ticks made there
+        if (g_go == GO_GAME) {
+            SetEnvironmentVariableW(L"R2_PICKER_PLAY", L"1");
+            int ok = write_list_r64();
+            lg("64-bit Rome 2's mod_list.txt: %s", ok ? "written" : "could not be written");
+            if (!ok) MessageBoxW(NULL, L"Could not save 64-bit Rome 2's mod list. It starts with its previous list.", L"" TITLE, MB_ICONWARNING);
+        }
         return (int)run_and_wait(exe, "", g_r64dir, 1);
     }
 #endif

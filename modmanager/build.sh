@@ -13,5 +13,4 @@ mkdir -p build
     -ffunction-sections -fdata-sections -DROME2 -Isrc -I. src/twmm.c build/res.o -o build/TotalWarModManager_syms.exe \
     -mwindows -lgdiplus -ldwmapi -lshcore -lversion -Wl,--gc-sections -Wl,-Xlink=-timestamp:1795824000
 "$T/llvm-strip" --strip-all -o build/TotalWarModManager.exe build/TotalWarModManager_syms.exe
-python pe_checksum.py build/TotalWarModManager.exe
 ls -l build/TotalWarModManager.exe
